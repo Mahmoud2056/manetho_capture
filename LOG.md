@@ -86,3 +86,30 @@ Demo recording (iPhone 16 Pro Max hardware run): [demo_capture.mp4](demo_capture
    - Replace or pair the isotropic Laplacian with directional Sobel/gradient energy (`min(Var(Gx), Var(Gy))`) so 1D panning blur cannot hide behind strong perpendicular edges.
 3. **Dual-resolution native capture:** Replace Flutter's single-preset `camera` pipeline with a thin platform channel binding low-res `ImageAnalysis` / `AVCaptureVideoDataOutput` (~480p–720p) alongside full-sensor `ImageCapture` / `AVCapturePhotoOutput` (12MP+) so museum inscriptions are saved at archival resolution without raising stream CPU/thermal load.
 4. **Field verification on low-contrast stone & limited-range Android:** Test on matte carved stone under dim museum raking light (to tune `minSharpness` against shallow relief) and on a studio-swing `[16, 235]` Android device to confirm the limited-range LUT end to end.
+
+---
+
+## 6. Dual-Resolution Native Spike
+
+Replaced `package:camera` with a thin custom platform channel + `FlutterTexture` camera layer in Kotlin (CameraX) and Swift (AVFoundation) so the pure-Dart quality gate keeps analyzing low-res frames (~640×480) while `capturePhoto` saves full-resolution stills (~12 MP) concurrently without stopping or restarting the session.
+
+### What We Built
+- **Contract & Dart layer (`885f9ab`, `b36fffc`):** `MethodChannel('com.manetho.capture/camera')` (`initialize`, `capturePhoto`, `focusAt`, `setAnalysisPaused`, `dispose`) + `EventChannel('com.manetho.capture/frames')` emitting throttled low-res packets with native `previewFps`. Removed `package:camera` (leaving `sensors_plus: ^6.1.1` as the only external dependency), wired `CaptureScreen` to `RotatedBox` + `Texture(textureId: ...)` inside exact `AspectRatio`, added separate `Preview FPS` and `Analysis FPS` to the Debug HUD, and displayed EXIF-oriented `W × H` / MP / file size / capture ms on `CapturedPreviewScreen`. All existing `lib/core/quality/` rules, isolate worker, and `TiltTracker` logic remained unchanged.
+- **Android (`dfd8247`):** `ManethoCameraPlugin.kt` + `MainActivity.kt` using CameraX (`Preview` on `SurfaceProducer` with `handlesCropAndRotation()`, 4:3 `640×480` `ImageAnalysis` with `STRATEGY_KEEP_ONLY_LATEST` and `finally { imageProxy.close() }`, concurrent 4:3 `HIGHEST_AVAILABLE_STRATEGY` `ImageCapture`, `BitmapFactory(inJustDecodeBounds)` + `ExifInterface` dimensions, runtime `CAMERA` permission).
+- **iOS (`47d9e35`, `9f8d940`):** `ManethoCameraPlugin.swift` registered via `FlutterImplicitEngineDelegate` in `AppDelegate.swift` (`AVCaptureSession.Preset.photo`, upright portrait `FlutterTexture`, `vImageScale_ARGB8888` downscale to `<= 640px` BGRA8888 using `CVPixelBufferGetBytesPerRow` with `.readOnly` lock/`defer` unlock, concurrent iOS 16+ `maxPhotoDimensions` 12 MP JPEG capture, `CGImageSource` EXIF dimensions, portrait-to-sensor `focusAt` mapping).
+
+### What Broke & Was Caught
+- **iOS texture registration off main thread (caught in code review before hardware run):** `textureRegistry.register(self)` was initially called on `sessionQueue` while `unregisterTexture` dispatched to `DispatchQueue.main`. Fixed by wrapping `textureRegistry.register(self)` in `DispatchQueue.main.sync` so all texture lifecycle calls stay on the main thread.
+- **iOS gate stuck on `"Analyzing frame..."` (found on iPhone 16 Pro Max, fixed in `9f8d940`):** `handleInitialize` set `analysisPaused = false`, then `startSessionOnQueue` called `teardownSessionLocked()` which set `analysisPaused = true` and never cleared it before `session.startRunning()`, causing `captureOutput` to drop every frame. Fixed by resetting `analysisPaused = false` and `isDispatchingFrame = false` under `stateLock` right before `session.startRunning()`, and retaining `methodChannel`/`eventChannel` on the plugin instance.
+
+### Hardware Verification (Release Builds)
+
+| Metric | iPhone 16 Pro Max (iOS 26.6.1, Flat mode on embossed coin) |
+| --- | --- |
+| Saved still photo | `3024 × 4032` (`12.2 MP`), JPEG `3.27–3.42 MB`, concurrent capture `470–481 ms` (sharp on pinch-to-zoom) |
+| Preview / Analysis FPS | `Preview FPS: 30.0` (`28.4–30.1`); `Analysis FPS: 5.0` (`4.7–5.8` at 180 ms throttle) |
+| Isolate eval time | `0.36–1.26 ms` |
+| Gate behavior on low-res stream | Close/out-of-focus: `RawSharp 3.5–6.6` (`NormSharp 3.3–5.6`) → blocked (`Blurry`); tilted `12.7°` → blocked (`Tilt`); level & focused (`4.8–6.0°`, `RawSharp 480–528`, `NormSharp 407–454`) → passed after 3 frames and captured without stopping stream |
+| Retake & lifecycle | Instant Retake (`setAnalysisPaused(false)`); iOS screenshot on `CapturedPreviewScreen` caused zero crashes |
+
+- **Android status:** `ManethoCameraPlugin.kt` compiles cleanly into a release APK (`build/app/outputs/flutter-apk/app-release.apk`, `46.2 MB`), but no physical Android device was available during this spike for live hardware measurements — on-device Android verification remains pending.

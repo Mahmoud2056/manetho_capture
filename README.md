@@ -1,6 +1,6 @@
 # Manetho Capture
 
-Real-time Flutter camera quality gate for photographing carved stone inscriptions and embossed surfaces (coins, plaques). Built in pure Dart using `camera` and `sensors_plus` with no ML or native CV libraries.
+Real-time Flutter camera quality gate for photographing carved stone inscriptions and embossed surfaces (coins, plaques). Pure-Dart frame analysis (`sensors_plus` only; no OpenCV/TFLite or `package:camera`) backed by thin native dual-resolution camera plugins (AVFoundation on iOS, CameraX on Android) that stream ~640×480 frames to the quality isolate while saving full-resolution (~12 MP) stills concurrently.
 
 ## Start Here
 
