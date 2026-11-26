@@ -91,6 +91,8 @@ Demo recording (iPhone 16 Pro Max hardware run): [demo_capture.mp4](demo_capture
 
 ## 6. Dual-Resolution Native Spike
 
+Demo recording (40s, iPhone 16 Pro Max dual-resolution run): [demo_dual_res.mp4](demo_dual_res.mp4)
+
 Replaced `package:camera` with a thin custom platform channel + `FlutterTexture` camera layer in Kotlin (CameraX) and Swift (AVFoundation) so the pure-Dart quality gate keeps analyzing low-res frames (~640×480) while `capturePhoto` saves full-resolution stills (~12 MP) concurrently without stopping or restarting the session.
 
 ### What We Built
