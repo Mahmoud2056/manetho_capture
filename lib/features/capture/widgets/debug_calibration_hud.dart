@@ -9,14 +9,16 @@ class DebugCalibrationHud extends StatelessWidget {
   const DebugCalibrationHud({
     super.key,
     required this.evaluation,
-    required this.streamFps,
+    required this.previewFps,
+    required this.analysisFps,
     required this.captureMode,
     required this.config,
     required this.onConfigChanged,
   });
 
   final QualityEvaluation? evaluation;
-  final double streamFps;
+  final double previewFps;
+  final double analysisFps;
   final CaptureMode captureMode;
   final QualityGateConfig config;
   final ValueChanged<QualityGateConfig> onConfigChanged;
@@ -101,8 +103,12 @@ class DebugCalibrationHud extends StatelessWidget {
                 runSpacing: 4,
                 children: [
                   _MetricText(
-                    label: 'FPS',
-                    value: streamFps.toStringAsFixed(1),
+                    label: 'Preview FPS',
+                    value: previewFps.toStringAsFixed(1),
+                  ),
+                  _MetricText(
+                    label: 'Analysis FPS',
+                    value: analysisFps.toStringAsFixed(1),
                   ),
                   _MetricText(
                     label: 'Eval',

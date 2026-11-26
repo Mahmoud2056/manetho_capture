@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:manetho_capture/core/camera/captured_artifact.dart';
+import 'package:manetho_capture/core/camera/native_camera_models.dart';
 import 'package:manetho_capture/core/quality/quality.dart';
+import 'package:manetho_capture/features/capture/captured_preview_screen.dart';
 import 'package:manetho_capture/features/capture/widgets/alignment_reticle.dart';
 import 'package:manetho_capture/features/capture/widgets/debug_calibration_hud.dart';
 import 'package:manetho_capture/features/capture/widgets/guidance_banner.dart';
@@ -115,7 +118,7 @@ void main() {
     expect(find.text('Level sensor unavailable'), findsOneWidget);
   });
 
-  testWidgets('DebugCalibrationHud displays Luma + RawSharp + NormSharp and updates config via sliders', (tester) async {
+  testWidgets('DebugCalibrationHud displays Preview FPS, Analysis FPS, Luma + Sharpness, and live sliders', (tester) async {
     var config = const QualityGateConfig();
 
     await tester.pumpWidget(
@@ -125,7 +128,8 @@ void main() {
             builder: (context, setState) {
               return DebugCalibrationHud(
                 evaluation: _sampleEvaluation(canCapture: true, allPassedRaw: true),
-                streamFps: 29.8,
+                previewFps: 29.8,
+                analysisFps: 5.5,
                 captureMode: CaptureMode.flat,
                 config: config,
                 onConfigChanged: (next) => setState(() => config = next),
@@ -137,22 +141,48 @@ void main() {
     );
 
     expect(find.text('LUT 16-235'), findsOneWidget);
+    expect(find.textContaining('Preview FPS: 29.8', findRichText: true), findsOneWidget);
+    expect(find.textContaining('Analysis FPS: 5.5', findRichText: true), findsOneWidget);
     expect(find.textContaining('Luma: 112.0', findRichText: true), findsOneWidget);
     expect(find.textContaining('RawSharp: 111.0', findRichText: true), findsOneWidget);
     expect(find.textContaining('NormSharp: 145.0', findRichText: true), findsOneWidget);
     expect(find.text('8%'), findsOneWidget); // Default Max Glare slider = 8%
 
-    // Drag the Max Glare slider (first slider) to confirm live config update.
     final sliders = find.byType(Slider);
     expect(sliders, findsNWidgets(4));
     await tester.drag(sliders.first, const Offset(80, 0));
     await tester.pumpAndSettle();
     expect(config.thresholds.maxGlareRatio, greaterThan(0.08));
 
-    // Reset button restores default 8% threshold.
     await tester.tap(find.text('Reset'));
     await tester.pumpAndSettle();
     expect(config.thresholds.maxGlareRatio, 0.08);
+  });
+
+  testWidgets('CapturedPreviewScreen displays exact saved WxH, MP, file size, and capture time', (tester) async {
+    final artifact = CapturedArtifact(
+      photo: const NativeCapturedPhoto(
+        path: '/tmp/nonexistent_test_photo.jpg',
+        width: 3024,
+        height: 4032,
+        fileSizeBytes: 2841920,
+        captureTimeMs: 215,
+      ),
+      evaluation: _sampleEvaluation(canCapture: true, allPassedRaw: true),
+      mode: CaptureMode.flat,
+      capturedAt: DateTime(2026, 11, 26),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: CapturedPreviewScreen(artifact: artifact),
+      ),
+    );
+
+    expect(find.text('Photo: 3024×4032 (12.2 MP)'), findsOneWidget);
+    expect(find.text('Size: 2.71 MB'), findsOneWidget);
+    expect(find.text('Capture: 215ms'), findsOneWidget);
+    expect(find.text('Retake'), findsOneWidget);
   });
 
   testWidgets('AlignmentReticle paints without layout errors across preview sizes', (tester) async {

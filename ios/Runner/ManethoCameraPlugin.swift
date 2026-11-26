@@ -344,7 +344,9 @@ final class ManethoCameraPlugin: NSObject,
         self.currentPreviewFps = 0.0
       }
 
-      let textureId = self.textureRegistry.register(self)
+      let textureId: Int64 = DispatchQueue.main.sync {
+        self.textureRegistry.register(self)
+      }
       self.stateLock.lock()
       self.registeredTextureId = textureId
       self.stateLock.unlock()

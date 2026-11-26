@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/camera/camera_session_controller.dart';
@@ -98,7 +97,7 @@ class _CaptureScreenState extends State<CaptureScreen>
           return Stack(
             fit: StackFit.expand,
             children: [
-              // 1. Uncropped portrait preview + pixel-aligned ROI reticle.
+              // 1. Uncropped portrait Texture preview + pixel-aligned ROI reticle.
               _buildCameraViewport(sessionState),
 
               // 2. Single top guidance pill.
@@ -147,14 +146,16 @@ class _CaptureScreenState extends State<CaptureScreen>
                           child: ListenableBuilder(
                             listenable: Listenable.merge(<Listenable>[
                               _session.evaluation,
-                              _session.streamFps,
+                              _session.previewFps,
+                              _session.analysisFps,
                               _session.configNotifier,
                               _session.tiltTracker.snapshot,
                             ]),
                             builder: (context, _) {
                               return DebugCalibrationHud(
                                 evaluation: _session.evaluation.value,
-                                streamFps: _session.streamFps.value,
+                                previewFps: _session.previewFps.value,
+                                analysisFps: _session.analysisFps.value,
                                 captureMode: _session.captureMode,
                                 config: _session.configNotifier.value,
                                 onConfigChanged: _session.updateConfig,
@@ -175,8 +176,6 @@ class _CaptureScreenState extends State<CaptureScreen>
   }
 
   Widget _buildCameraViewport(CameraSessionState sessionState) {
-    final ctrl = _session.cameraController;
-
     if (sessionState == CameraSessionState.error) {
       return Center(
         child: Padding(
@@ -206,8 +205,8 @@ class _CaptureScreenState extends State<CaptureScreen>
       return const SizedBox.shrink();
     }
 
-    if (ctrl == null ||
-        !ctrl.value.isInitialized ||
+    final info = _session.sessionInfo.value;
+    if (info == null ||
         sessionState == CameraSessionState.uninitialized ||
         sessionState == CameraSessionState.initializing) {
       return const Center(
@@ -215,17 +214,20 @@ class _CaptureScreenState extends State<CaptureScreen>
       );
     }
 
-    // AspectRatio matches the camera's exact portrait aspect ratio so the
+    // AspectRatio matches the native upright portrait aspect ratio so the
     // centered square ROI reticle aligns 1:1 with the analyzed sensor patch.
     return Center(
       child: AspectRatio(
-        aspectRatio: _session.portraitPreviewAspectRatio,
+        aspectRatio: info.previewAspectRatio,
         child: LayoutBuilder(
           builder: (context, constraints) {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CameraPreview(ctrl),
+                RotatedBox(
+                  quarterTurns: info.previewQuarterTurns,
+                  child: Texture(textureId: info.textureId),
+                ),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTapDown: (d) => _onTapPreview(d, constraints),

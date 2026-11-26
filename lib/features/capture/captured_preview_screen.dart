@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../core/camera/captured_artifact.dart';
 import '../../../core/quality/quality_models.dart';
 
-/// Post-capture review screen with pinch-to-zoom inspection, recorded gate
-/// metrics, and a Retake action that resumes live camera analysis.
+/// Post-capture review screen with pinch-to-zoom inspection, exact saved photo
+/// dimensions (EXIF-oriented W × H, MP, file size, capture ms), recorded gate
+/// metrics, and an instant Retake action.
 class CapturedPreviewScreen extends StatelessWidget {
   const CapturedPreviewScreen({
     super.key,
@@ -17,8 +18,9 @@ class CapturedPreviewScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final photo = artifact.photo;
     final eval = artifact.evaluation;
-    final file = File(artifact.file.path);
+    final file = File(photo.path);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -87,9 +89,24 @@ class CapturedPreviewScreen extends StatelessWidget {
                   ),
                   const SizedBox(height: 8),
                   Wrap(
-                    spacing: 12,
+                    spacing: 8,
                     runSpacing: 6,
                     children: [
+                      _StatPill(
+                        label: 'Photo',
+                        value:
+                            '${photo.width}×${photo.height} (${photo.megapixels.toStringAsFixed(1)} MP)',
+                        highlight: true,
+                      ),
+                      _StatPill(
+                        label: 'Size',
+                        value: _formatFileSize(photo.fileSizeBytes),
+                        highlight: true,
+                      ),
+                      _StatPill(
+                        label: 'Capture',
+                        value: '${photo.captureTimeMs}ms',
+                      ),
                       _StatPill(
                         label: 'Glare',
                         value:
@@ -139,7 +156,7 @@ class CapturedPreviewScreen extends StatelessWidget {
                           onPressed: () {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
-                                content: Text('Saved: ${artifact.file.path}'),
+                                content: Text('Saved: ${photo.path}'),
                                 duration: const Duration(seconds: 3),
                               ),
                             );
@@ -163,21 +180,41 @@ class CapturedPreviewScreen extends StatelessWidget {
       ),
     );
   }
+
+  static String _formatFileSize(int bytes) {
+    if (bytes >= 1024 * 1024) {
+      return '${(bytes / (1024 * 1024)).toStringAsFixed(2)} MB';
+    }
+    if (bytes >= 1024) {
+      return '${(bytes / 1024).toStringAsFixed(0)} KB';
+    }
+    return '$bytes B';
+  }
 }
 
 class _StatPill extends StatelessWidget {
-  const _StatPill({required this.label, required this.value});
+  const _StatPill({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
 
   final String label;
   final String value;
+  final bool highlight;
 
   @override
   Widget build(BuildContext context) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
+        color: highlight
+            ? const Color(0xFF1E3A8A).withValues(alpha: 0.45)
+            : Colors.white.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
+        border: highlight
+            ? Border.all(color: const Color(0xFF60A5FA).withValues(alpha: 0.5))
+            : null,
       ),
       child: Text(
         '$label: $value',
