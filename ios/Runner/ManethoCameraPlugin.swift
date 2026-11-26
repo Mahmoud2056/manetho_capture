@@ -56,6 +56,9 @@ final class ManethoCameraPlugin: NSObject,
   private var fpsFrameCount: Int = 0
   private var currentPreviewFps: Double = 0.0
 
+  private var methodChannel: FlutterMethodChannel?
+  private var eventChannel: FlutterEventChannel?
+
   init(textureRegistry: FlutterTextureRegistry) {
     self.textureRegistry = textureRegistry
     super.init()
@@ -71,6 +74,8 @@ final class ManethoCameraPlugin: NSObject,
       name: frameEventChannelName,
       binaryMessenger: registrar.messenger()
     )
+    instance.methodChannel = methodChannel
+    instance.eventChannel = eventChannel
     registrar.addMethodCallDelegate(instance, channel: methodChannel)
     eventChannel.setStreamHandler(instance)
   }
@@ -349,6 +354,8 @@ final class ManethoCameraPlugin: NSObject,
       }
       self.stateLock.lock()
       self.registeredTextureId = textureId
+      self.analysisPaused = false
+      self.isDispatchingFrame = false
       self.stateLock.unlock()
 
       session.startRunning()
